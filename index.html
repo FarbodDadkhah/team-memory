@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Memory Layer</title>
+<meta name="description" content="How a distributed team shared one memory while building with Claude Code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm and simple: a reader should get the idea in ten seconds, details only on request
+   IDEA a metro map: three lines of knowledge meeting at one interchange, the memory store
+   PICTURE the system drawn as that map, small tokens riding each line into the hub
+   COLOUR sky-blue ground in every theme, deep navy ink, steel-blue secondary text, white cards; metro blue, green, red, amber gate
+   TYPE Figtree 800 for titles, Figtree for text
+   LAYOUT short title and one sentence, map full width, three loops, a few outcomes, then closable rows for everything else */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light;--bg:#d3eafc;--ink:#0a2342;--mute:#3b5679;--rule:#a9cbeb;--panel:#c0dff8;--card:#ffffff;--blue:#0050e0;--green:#00915a;--red:#e0261f;--amber:#f5a800}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}
+.in{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{padding-top:20px;padding-bottom:0;font-size:15px;color:var(--mute)}
+.top .in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
+.top b{color:var(--ink)}
+.top nav{display:flex;gap:20px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,30px);line-height:1.1;letter-spacing:-.015em;font-weight:800;margin:0 0 24px}
+h3{font-size:19px;line-height:1.25;margin:0 0 2px;font-weight:800}
+p{margin:0 0 12px}
+.lead{font-size:clamp(18px,1.7vw,20px);max-width:52ch;margin-bottom:0}
+.hero{padding-bottom:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:28px 0 6px;font-size:15px;font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:28px;height:7px;border-radius:4px}
+.legend .gt{display:inline-block;width:12px;height:12px;border:4px solid var(--amber);transform:rotate(45deg);border-radius:2px}
+.hint{display:none;font-size:14px;color:var(--mute);margin:0 0 4px}
+#mapwrap{overflow-x:auto;margin:0 -8px;padding:0 8px}
+#map{display:block}
+#map .trk{fill:none;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+#map .nm{font:700 14px Figtree,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+#map .sb{font:500 12.5px Figtree,sans-serif;fill:var(--mute);text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:5px}
+.tint{background:var(--panel)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px}
+.when{color:var(--mute);font-size:15px;margin-bottom:16px}
+.route{list-style:none;margin:0;padding:0 0 0 34px;position:relative}
+.route::before{content:"";position:absolute;left:9px;top:8px;bottom:18px;width:7px;border-radius:4px;background:var(--c)}
+.route li{position:relative;padding-bottom:14px;font-size:17px;font-weight:600}
+.route li::before{content:"";position:absolute;left:-32px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:4px solid var(--c)}
+.route li.gate::before{border-color:var(--amber);border-radius:3px;transform:rotate(45deg);width:15px;height:15px;left:-30px;top:5px}
+.out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 32px;list-style:none;margin:0;padding:0}
+.out li{border-top:3px solid var(--ink);padding-top:12px;font-size:16px;color:var(--mute)}
+.out b{display:block;font-size:18px;color:var(--ink);margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0;padding:0;list-style:none}
+.chips li{border:1.5px solid var(--rule);border-radius:999px;padding:5px 14px;font-size:15px;font-weight:600;white-space:nowrap}
+details{border-top:1px solid var(--rule)}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;padding:12px 0;font-size:18px;font-weight:700}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--rule);display:grid;place-items:center;font-size:20px;font-weight:600;line-height:1}
+details[open] summary::after{content:"\2212"}
+summary:hover::after{border-color:var(--ink)}
+.body{padding:0 0 24px;max-width:80ch;font-size:16px}
+.body ul{margin:0;padding-left:20px}
+.body li{margin-bottom:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 14px 8px 0;border-bottom:2px solid var(--ink)}
+td{padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{font-weight:700}
+.wide{max-width:none}
+footer{font-size:15px;color:var(--mute)}
+footer a{color:var(--ink)}
+.infra-line{font-size:16px;color:var(--mute);margin:10px 0 0;font-weight:600}
+.stackbar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;list-style:none;margin:22px 0 0;padding:0}
+.stackbar li{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:112px;background:var(--card);color:var(--ink);border-radius:16px;padding:16px 10px;font-size:15px;font-weight:700;text-align:center;line-height:1.2;box-shadow:0 2px 0 var(--rule)}
+img[data-logo]{display:none;width:auto;max-width:100%}
+img[data-logo].ok{display:block}
+.stackbar img{height:48px}
+.layers .tag{display:flex;align-items:center;gap:8px}
+.layers .tag img{height:22px}
+@media(max-width:1100px){.stackbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.stackbar{grid-template-columns:repeat(2,minmax(0,1fr))}.stackbar li{min-height:92px}}
+.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px;margin-bottom:36px}
+.paths h3{margin-bottom:14px}
+.path{display:flex;list-style:none;margin:0;padding:0}
+.path li{flex:1 1 0;position:relative;padding:30px 10px 0 0;font-size:15px;font-weight:600;line-height:1.3}
+.path li::before{content:"";position:absolute;top:0;left:0;width:20px;height:20px;border-radius:50%;background:var(--bg);border:4px solid var(--c);box-sizing:border-box;z-index:1}
+.path li::after{content:"";position:absolute;top:7px;left:16px;right:-4px;height:6px;background:var(--c)}
+.path li:last-child::after{display:none}
+.path small{display:block;font-weight:500;color:var(--mute);font-size:13.5px;margin-top:2px}
+.layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;list-style:none;margin:0;padding:0}
+.layers>li{background:var(--card);border-radius:14px;padding:18px 18px 16px}
+.layers .tag{display:inline-block;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:2px}
+.layers h3{margin-bottom:10px}
+.layers ul{list-style:none;margin:0;padding:0}
+.layers ul li{font-size:15px;line-height:1.35;padding:7px 0;border-top:1px solid var(--rule)}
+.layers ul li b{display:block;font-size:15px}
+.layers ul li span{color:var(--mute)}
+@media(max-width:1100px){.layers{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.paths{grid-template-columns:minmax(0,1fr)}.layers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.layers{grid-template-columns:minmax(0,1fr)}.path{flex-direction:column}.path li{padding:0 0 16px 34px}.path li::after{top:16px;left:7px;right:auto;bottom:-4px;width:6px;height:auto}}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media(max-width:959px){.hint{display:block}.out{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.out{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-weight:600;font-size:13px}}
+@media(prefers-reduced-motion:reduce){#map .tok{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="in">
+    <span><b>Farbod Dadkhah (Nikolaj)</b> &nbsp;AI Engineer, GiftCash (0ne)</span>
+    <nav aria-label="Contact"><a href="https://www.linkedin.com/in/farbod-dadkhah-8690a2332/">LinkedIn</a><a href="https://github.com/farbod-cyber">GitHub</a></nav>
+  </div>
+</header>
+
+<section class="band hero">
+  <div class="in">
+    <h1>One shared memory for a team building with AI</h1>
+    <p class="lead">Engineers in several countries, one picture of the codebase. Sessions read it all day; a nightly dream keeps it correct.</p>
+    <p class="infra-line">Reconstructed after I left GiftCash. The cloud layer is drawn as an AWS reference deployment behind Cloudflare, shipped with GitHub Actions and Terraform.</p>
+    <ul class="stackbar" aria-label="Built with">
+      <li><img data-logo src="logos/aws.svg" alt="">AWS</li>
+      <li><img data-logo src="logos/cloudflare.png" alt="">Cloudflare</li>
+      <li><img data-logo src="logos/github.svg" alt="">GitHub Actions</li>
+      <li><img data-logo src="logos/terraform.svg" alt="">Terraform</li>
+      <li><img data-logo src="logos/claude.svg" alt="">Claude Code</li>
+      <li><img data-logo src="logos/bedrock.svg" alt="">Amazon Bedrock</li>
+      <li><img data-logo src="logos/postgresql.png" alt="">PostgreSQL + pgvector</li>
+      <li><img data-logo src="logos/mcp.svg" alt="">MCP</li>
+    </ul>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--blue)"></i>Live session</span>
+      <span><i style="background:var(--green)"></i>Transcripts</span>
+      <span><i style="background:var(--red)"></i>Nightly dream</span>
+      <span><b class="gt"></b>Human approval</span>
+    </div>
+    <figure style="margin:0">
+      <figcaption class="hint">Swipe sideways to follow the map.</figcaption>
+      <div id="mapwrap"><svg id="map" role="img" aria-label="Live sessions, transcripts and the nightly dream all meet at one memory store; the dream returns approved changes to the index every session loads"></svg></div>
+    </figure>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="in">
+    <h2>Three loops keep it alive</h2>
+    <div class="three">
+      <div style="--c:var(--blue)">
+        <h3>Live session</h3><p class="when">All day, every session</p>
+        <ol class="route"><li>Load a small index</li><li>Search memory when needed</li><li>Write back what it learned</li></ol>
+      </div>
+      <div style="--c:var(--green)">
+        <h3>Transcripts</h3><p class="when">When a session ends</p>
+        <ol class="route"><li>Upload the transcript</li><li>Chunk and embed it</li><li>Searchable by everyone</li></ol>
+      </div>
+      <div style="--c:var(--red)">
+        <h3>Nightly dream</h3><p class="when">Once a night</p>
+        <ol class="route"><li>Check every note</li><li>Merge, prune, find patterns</li><li class="gate">Propose changes for approval</li></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="infra">
+  <div class="in">
+    <h2>How it runs</h2>
+    <div class="paths">
+      <div>
+        <h3>A request</h3>
+        <ol class="path" style="--c:var(--blue)">
+          <li>Claude Code<small>developer session</small></li>
+          <li>Cloudflare<small>Access SSO, WAF</small></li>
+          <li>ALB<small>TLS, health checks</small></li>
+          <li>MCP server<small>ECS Fargate</small></li>
+          <li>Aurora<small>Postgres + pgvector</small></li>
+        </ol>
+      </div>
+      <div>
+        <h3>A deploy</h3>
+        <ol class="path" style="--c:var(--ink)">
+          <li>git push<small>pull request</small></li>
+          <li>GitHub Actions<small>tests, checks</small></li>
+          <li>Terraform<small>plan, then apply</small></li>
+          <li>Amazon ECR<small>new image</small></li>
+          <li>Fargate<small>rolling deploy</small></li>
+        </ol>
+      </div>
+    </div>
+    <ul class="layers">
+      <li><span class="tag"><img data-logo src="logos/cloudflare.png" alt="">Cloudflare</span><h3>Edge</h3><ul>
+        <li><b>Access</b><span>SSO in front of the MCP endpoint</span></li>
+        <li><b>WAF + rate limits</b><span>abuse stays at the edge</span></li>
+        <li><b>DNS + TLS</b><span>one stable hostname</span></li></ul></li>
+      <li><span class="tag"><img data-logo src="logos/aws.svg" alt="">AWS</span><h3>Compute</h3><ul>
+        <li><b>ECS Fargate</b><span>MCP server behind an ALB</span></li>
+        <li><b>Fargate task</b><span>nightly dream worker</span></li>
+        <li><b>Lambda</b><span>transcript ingestion</span></li></ul></li>
+      <li><span class="tag"><img data-logo src="logos/aws.svg" alt="">AWS</span><h3>Data</h3><ul>
+        <li><b>Aurora + pgvector</b><span>pages, history, vectors</span></li>
+        <li><b>S3</b><span>versioned transcripts</span></li>
+        <li><b>SQS</b><span>ingest queue, dead-letter</span></li></ul></li>
+      <li><span class="tag"><img data-logo src="logos/github.svg" alt="">GitHub</span><h3>Delivery</h3><ul>
+        <li><b>Actions</b><span>tests, image builds, deploys</span></li>
+        <li><b>Terraform</b><span>plan on PR, apply on merge</span></li>
+        <li><b>Index check</b><span>CLAUDE.md size budget in CI</span></li></ul></li>
+      <li><span class="tag"><img data-logo src="logos/aws.svg" alt="">AWS</span><h3>Operations</h3><ul>
+        <li><b>EventBridge</b><span>nightly schedule</span></li>
+        <li><b>Bedrock</b><span>Claude and embeddings</span></li>
+        <li><b>CloudWatch + Secrets</b><span>alarms, keys, tokens</span></li></ul></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="in">
+    <h2>What it gave the team</h2>
+    <ul class="out">
+      <li><b>One current picture</b>No waiting overnight for answers.</li>
+      <li><b>Mistakes fixed once</b>One lesson became everyone's rule.</li>
+      <li><b>Day-one context</b>New people started already informed.</li>
+      <li><b>Memory you can trust</b>Every change reviewed and traceable.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Go deeper</h2>
+
+    <details>
+      <summary>Why it exists</summary>
+      <div class="body">
+        <p>Claude Code is fast, but every session starts from zero. On a distributed team that cost multiplies.</p>
+        <ul>
+          <li>Each person's assistant relearned the same subsystems.</li>
+          <li>A mistake one session hit, the next one repeated.</li>
+          <li>The answer often lived in one head, asleep in another time zone.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The eight design principles</summary>
+      <div class="body">
+        <p>Taken from Anthropic's <a href="https://claude.com/code-with-claude/session/sf-memory-and-dreaming-for-self-learning-agents">Memory and dreaming for self-learning agents</a> (Code w/ Claude, May 2026) and Claude Code's memory model, then applied to a whole team.</p>
+        <ul>
+          <li><b>Memory is files the model manages.</b> Claude reads, greps and writes notes with ordinary tools.</li>
+          <li><b>The always-loaded layer stays small.</b> An index that points to deeper pages.</li>
+          <li><b>Transcripts are the ground truth.</b> Notes are claims; the dream checks them.</li>
+          <li><b>Curation runs out of band.</b> Memory quality never competes with the task.</li>
+          <li><b>Stores are scoped by permission.</b> Team knowledge read-only, working notes writable.</li>
+          <li><b>No overwriting, no locks.</b> Writes carry the content hash they read; each page has one owner.</li>
+          <li><b>Every change is attributable.</b> Author, session and time on every version.</li>
+          <li><b>Learn across people.</b> The dream reads everyone's transcripts.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>What every clone of the repo carries</summary>
+      <div class="body">
+        <ul>
+          <li><b>Root CLAUDE.md:</b> a short index of stack, conventions and where things live, on a hard size budget.</li>
+          <li><b>Folder CLAUDE.md files:</b> backend functions, migrations, frontend and data pipelines each carry their own notes.</li>
+          <li><b>Committed settings:</b> shared permissions, hooks and the team MCP server.</li>
+          <li><b>Shared skills:</b> slash commands for a new migration, deploying a function, writing a test.</li>
+          <li><b>Shared subagents:</b> a reviewer and a test runner with narrow tool access.</li>
+          <li><b>Guardrail hooks:</b> block edits to applied migrations, generated files and secrets; run tests before a commit.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The live session loop, step by step</summary>
+      <div class="body">
+        <ul>
+          <li>The root index and committed settings load; the MCP server connects with the developer's token.</li>
+          <li>Working in a folder pulls in that folder's notes.</li>
+          <li>Needing history, Claude calls memory_search or transcript_search and reads only matching pages.</li>
+          <li>A non-obvious lesson becomes a note, with how it was verified: a test, a commit or a PR.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The transcript loop, step by step</summary>
+      <div class="body">
+        <ul>
+          <li>SessionEnd and PreCompact hooks run on the developer's machine.</li>
+          <li>The hook gets a presigned URL and uploads the transcript to S3.</li>
+          <li>The S3 event lands in SQS; a Lambda chunks the transcript, embeds it and links it to its session and developer.</li>
+          <li>Tomorrow's sessions, and tonight's dream, can search it.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The nightly dream, step by step</summary>
+      <div class="body">
+        <ul>
+          <li>EventBridge Scheduler starts a Fargate task running Claude Code headless, with Claude on Amazon Bedrock.</li>
+          <li><b>Verify:</b> check notes against transcripts and code; fix or retire the wrong ones.</li>
+          <li><b>Consolidate:</b> merge duplicates, drop stale entries, repair broken links.</li>
+          <li><b>Learn across people:</b> a mistake seen in several developers' sessions becomes a team rule.</li>
+          <li><b>Propose, never impose:</b> memory changes are staged as a diff; index and rule changes open as a GitHub PR. A human approves before anything goes live.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details>
+      <summary>The full stack</summary>
+      <div class="body wide"><div class="scroll"><table class="stack"><thead><tr><th>Layer</th><th>Service</th><th>What it does</th></tr></thead><tbody id="stackrows"></tbody></table></div></div>
+    </details>
+
+    <details>
+      <summary>Eight decisions, and why</summary>
+      <div class="body wide"><div class="scroll"><table class="stack"><thead><tr><th>Decision</th><th>Chosen</th><th>Instead of</th><th>Why</th></tr></thead><tbody id="decrows"></tbody></table></div></div>
+    </details>
+  </div>
+</section>
+
+<footer class="band" style="padding-top:0">
+  <div class="in">
+    <p>Built at GiftCash (0ne), Hamilton, Ontario, 2026. AWS, Cloudflare, GitHub Actions, Terraform. Principles from Anthropic's <a href="https://claude.com/code-with-claude/session/sf-memory-and-dreaming-for-self-learning-agents">Memory and dreaming for self-learning agents</a> and Claude Code's memory model.</p>
+  </div>
+</footer>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const stack = [
+    ['Edge','Cloudflare DNS, TLS, WAF','One hostname, abuse filtered before it reaches AWS'],
+    ['Access','Cloudflare Access','Team SSO in front of the MCP endpoint'],
+    ['Code and config','GitHub','Root index, folder notes, settings, skills, subagents, dream PRs'],
+    ['CI/CD','GitHub Actions','Tests, index size check, image builds, Terraform plan and apply, deploys'],
+    ['Images','Amazon ECR','Container images for the MCP server and the dream worker'],
+    ['Memory service','ECS Fargate + ALB','The remote MCP server every session connects to'],
+    ['Memory store','Aurora PostgreSQL + pgvector','Pages, version history, transcript chunks, staged dream diffs'],
+    ['Transcripts','S3, versioned','Raw session transcripts, lifecycle to cold storage'],
+    ['Ingestion','SQS + Lambda','Chunks and embeds new transcripts'],
+    ['Schedule','EventBridge Scheduler','Starts the nightly dream'],
+    ['Dream worker','ECS Fargate task','Headless Claude Code consolidation run'],
+    ['Models','Amazon Bedrock','Claude for dreaming, an embedding model for chunks'],
+    ['Secrets','Secrets Manager','Per-developer tokens and API keys'],
+    ['Monitoring','CloudWatch','Logs, alarms on failed dreams and ingestion lag'],
+    ['Infrastructure','Terraform','Every resource above, reproducible']
+  ];
+  const dec = [
+    ['MCP server runtime','ECS Fargate','Lambda','Many sessions hold long-lived streaming connections; a container serves them without cold starts or time limits.'],
+    ['Memory store','Aurora PostgreSQL + pgvector','A separate vector database','One transactional store, so hash checks, version history and search always agree.'],
+    ['Concurrency','Content-hash checks + page owners','Locks','No coordination across time zones; a stale write is rejected with the current version and the model merges.'],
+    ['Always-loaded context','A small index','One large CLAUDE.md','Cheaper startup and sharper instruction-following; depth is one search away.'],
+    ['Dream output','A PR for human review','Applying changes automatically','A wrong rule promoted silently would mislead every session at once.'],
+    ['Transcript ingestion','S3, then SQS, then Lambda','Writing straight to the database','A session never waits on ingestion, and failed jobs retry from the queue.'],
+    ['Edge access','Cloudflare Access in front of the ALB','A public endpoint with tokens only','Team SSO at the edge, no VPN for people abroad; per-developer tokens are still checked behind it.'],
+    ['Infrastructure changes','Terraform through GitHub Actions','Changes in the AWS console','Every change is reviewed as a PR, planned before it applies, and reproducible.']
+  ];
+  document.getElementById('stackrows').innerHTML = stack.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+  document.getElementById('decrows').innerHTML = dec.map(r => `<tr><td>${esc(r[0])}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+
+  for (const im of document.querySelectorAll('img[data-logo]')) {
+    const ok = () => im.classList.add('ok');
+    if (im.complete && im.naturalWidth > 0) ok();
+    else { im.addEventListener('load', ok); im.addEventListener('error', () => im.remove()); }
+    if (im.complete && im.naturalWidth === 0) im.remove();
+  }
+
+  const wrap = document.getElementById('mapwrap');
+  const svg = document.getElementById('map');
+  const draw = () => {
+    const W = Math.max(wrap.clientWidth, 960), H = 400;
+    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const x0 = 90, xh = W - 130, X = f => x0 + f * (xh - x0);
+    const yR = 90, yB = 210, yG = 330, ix = X(0.25);
+    const st = [
+      {n:'Developer laptop', s:'any time zone', x:X(0), y:yB, c:'blue', p:'a'},
+      {n:'Root index', s:'CLAUDE.md, always loaded', x:ix, y:yB, k:'ic', p:'b'},
+      {n:'Folder notes', s:'loaded per folder', x:X(0.5), y:yB, c:'blue', p:'a'},
+      {n:'Cloudflare Access', s:'SSO at the edge', x:X(0.625), y:yB, c:'blue', p:'b'},
+      {n:'Memory MCP server', s:'Fargate, search and write', x:X(0.75), y:yB, c:'blue', p:'a'},
+      {n:'Session ends', s:'or context compacts', x:X(0), y:yG, c:'green', p:'b'},
+      {n:'Hooks upload', s:'to S3', x:X(0.25), y:yG, c:'green', p:'a'},
+      {n:'S3 transcripts', s:'versioned', x:X(0.5), y:yG, c:'green', p:'b'},
+      {n:'SQS + Lambda', s:'chunk and embed', x:X(0.75), y:yG, c:'green', p:'a'},
+      {n:'Human review', s:'approve or edit', x:X(0.459), y:yR, k:'gate', p:'a'},
+      {n:'GitHub PR', s:'index and rule changes', x:X(0.676), y:yR, c:'red', p:'a'},
+      {n:'Dream worker', s:'every night', x:X(0.878), y:yR, c:'red', p:'b'}
+    ];
+    const blue = `M${X(0)} ${yB}H${xh}`, green = `M${X(0)} ${yG}H${xh}`, red = `M${xh} ${yR}H${ix + (yB - yR)}L${ix} ${yB}`;
+    const trk = (d, c) => `<path class="trk" d="${d}" style="stroke:var(--${c})"/>`;
+    const tok = (d, dur, b) => `<circle class="tok" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.5"><animateMotion dur="${dur}s" begin="-${b}s" repeatCount="indefinite" path="${d}"/></circle>`;
+    const mark = s => s.k === 'ic'
+      ? `<circle cx="${s.x}" cy="${s.y}" r="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>`
+      : s.k === 'gate'
+        ? `<rect x="${s.x - 9}" y="${s.y - 9}" width="18" height="18" rx="2" transform="rotate(45 ${s.x} ${s.y})" fill="var(--bg)" stroke="var(--amber)" stroke-width="4"/>`
+        : `<circle cx="${s.x}" cy="${s.y}" r="8" fill="var(--bg)" stroke="var(--${s.c})" stroke-width="4"/>`;
+    const lab = s => {
+      const up = s.p === 'a', y1 = up ? s.y - 36 : s.y + 32, y2 = up ? s.y - 20 : s.y + 48;
+      return `<text class="nm" x="${s.x}" y="${y1}">${esc(s.n)}</text><text class="sb" x="${s.x}" y="${y2}">${esc(s.s)}</text>`;
+    };
+    const hubTop = yR - 26, hubH = (yG - yR) + 52;
+    svg.innerHTML = trk(blue, 'blue') + trk(green, 'green') + trk(red, 'red') +
+      tok(blue, 7, 0) + tok(green, 7, 2.5) + tok(red, 8, 1.2) +
+      `<rect x="${xh - 26}" y="${hubTop}" width="52" height="${hubH}" rx="26" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>` +
+      `<text class="nm" x="${xh}" y="${hubTop - 30}">Memory store</text><text class="sb" x="${xh}" y="${hubTop - 14}">Aurora + pgvector</text>` +
+      st.map(mark).join('') + st.map(lab).join('');
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(wrap);
+  draw();
+}
+</script>
+</body>
+</html>
